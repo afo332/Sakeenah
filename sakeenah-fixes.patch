@@ -1,0 +1,271 @@
+diff --git a/README.md b/README.md
+index 6993c42..725bd35 100644
+--- a/README.md
++++ b/README.md
+@@ -17,7 +17,7 @@
+   - بحث عربي ذكي يتجاهل التشكيل والهمزات (`اذكار الصباح` تطابق `أَذْكَارُ الصَّبَاحِ`).
+   - قارئ مركّز مع عدّاد تفاعلي، اهتزاز لطيف (Haptics)، انتقال تلقائي، نافذة الفضل والمصدر، **مفضلات**، **إضافة أذكار خاصة**، و**مشاركة الذكر كبطاقة صورة أنيقة**.
+ - **المسبحة الإلكترونية (`المسبحة`):**
+-  - أوراد جاهزة + إضافة ذكر خاص + وضع **تسبيح الزهراء المتتابع (٣٣ - ٣٣ - ٣٤ + تمام المائة)**.
++  - أوراد جاهزة + إضافة ذكر خاص + وضع **تسبيح الزهراء المتتابع (٣٣ - ٣٣ - ٣٤)**.
+   - أهداف مرنة (٣٣ / ٩٩ / ١٠٠ / ١٠٠٠ / مفتوح) ورسم بياني أسبوعي عبر `Swift Charts`.
+ - **المواقيت والقبلة (`المواقيت`):**
+   - حساب مواقيت الصلاة **دون إنترنت** وفق تقويم **أم القرى** (بما في ذلك زيادة العشاء إلى ١٢٠ دقيقة في رمضان).
+diff --git a/Sakeenah/Resources/PrivacyInfo.xcprivacy b/Sakeenah/Resources/PrivacyInfo.xcprivacy
+new file mode 100644
+index 0000000..534a2d2
+--- /dev/null
++++ b/Sakeenah/Resources/PrivacyInfo.xcprivacy
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0">
++<dict>
++  <key>NSPrivacyTracking</key><false/>
++  <key>NSPrivacyTrackingDomains</key><array/>
++  <key>NSPrivacyCollectedDataTypes</key><array/>
++  <key>NSPrivacyAccessedAPITypes</key>
++  <array>
++    <dict>
++      <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string>
++      <key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array>
++    </dict>
++  </array>
++</dict>
++</plist>
+diff --git a/Sakeenah/Services/ArabicTextHelper.swift b/Sakeenah/Services/ArabicTextHelper.swift
+index 8e59889..2fcaccf 100644
+--- a/Sakeenah/Services/ArabicTextHelper.swift
++++ b/Sakeenah/Services/ArabicTextHelper.swift
+@@ -9,7 +9,7 @@ enum ArabicTextHelper {
+             // Harakat, shadda, sukun, tanween (064B..065F), superscript alef (0670), Quranic marks (06D6..06ED), tatweel (0640)
+             if (0x064B...0x065F).contains(v) { return false }
+             if v == 0x0670 || v == 0x0640 { return false }
+-            if (0x06D6...0x06ED).contains(v) { return false }
++            if v != 0x06DD && (0x06D6...0x06ED).contains(v) { return false }
+             return true
+         }
+         return String(String.UnicodeScalarView(filteredScalars))
+diff --git a/Sakeenah/Services/DhikrStore.swift b/Sakeenah/Services/DhikrStore.swift
+index 6937c39..0b98eeb 100644
+--- a/Sakeenah/Services/DhikrStore.swift
++++ b/Sakeenah/Services/DhikrStore.swift
+@@ -48,8 +48,7 @@ final class DhikrStore: ObservableObject {
+     static let fatimahStages: [(phrase: String, target: Int, label: String)] = [
+         ("سُبْحَانَ اللَّهِ", 33, "التسبيح"),
+         ("الْحَمْدُ لِلَّهِ", 33, "التحميد"),
+-        ("اللَّهُ أَكْبَرُ", 34, "التكبير"),
+-        ("لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ", 1, "تمام المائة")
++        ("اللَّهُ أَكْبَرُ", 34, "التكبير")
+     ]
+ 
+     init(bundle: Bundle = .main) {
+@@ -97,6 +96,14 @@ final class DhikrStore: ObservableObject {
+         return tasbeehTarget
+     }
+ 
++    /// Zero once a full day has been missed.
++    var displayStreak: Int {
++        let now = Date()
++        let yesterday = HijriDateHelper.gregorianCalendar.date(byAdding: .day, value: -1, to: now) ?? now
++        let active = [HijriDateHelper.dayKey(for: now), HijriDateHelper.dayKey(for: yesterday)]
++        return active.contains(lastActiveDayKey) ? currentStreak : 0
++    }
++
+     var dailyRoutineProgress: Double {
+         guard !routineTasks.isEmpty else { return 0 }
+         let done = routineTasks.filter { $0.isCompleted }.count
+@@ -207,13 +214,16 @@ final class DhikrStore: ObservableObject {
+ 
+     @discardableResult
+     func incrementDhikr(_ item: DhikrItem, in category: DhikrCategory?) -> Bool {
++        refreshDayIfNeeded()
+         let current = completedCount(for: item)
+         guard current < item.count else { return true }
+         let updated = current + 1
+         todayItemProgress[item.id] = updated
+         registerActivity(increment: 1)
+ 
+-        if let category {
++        // يشمل العدّ من المفضلة أو البحث
++        let owner = category ?? categories.first { $0.items.contains { $0.id == item.id } }
++        if let category = owner {
+             let allDone = category.items.allSatisfy { isCompleted($0) }
+             if allDone {
+                 completedCategoryIDs.insert(category.id)
+@@ -245,6 +255,7 @@ final class DhikrStore: ObservableObject {
+ 
+     // MARK: - Routine
+     func toggleRoutineTask(id: String) {
++        refreshDayIfNeeded()
+         guard let idx = routineTasks.firstIndex(where: { $0.id == id }) else { return }
+         routineTasks[idx].isCompleted.toggle()
+         if routineTasks[idx].isCompleted {
+@@ -287,6 +298,7 @@ final class DhikrStore: ObservableObject {
+ 
+     // MARK: - Tasbeeh Actions
+     func incrementTasbeeh() -> (reachedTarget: Bool, finishedFatimah: Bool) {
++        refreshDayIfNeeded()
+         tasbeehCount += 1
+         tasbeehTodayCount += 1
+         registerActivity(increment: 1)
+diff --git a/Sakeenah/Services/NotificationManager.swift b/Sakeenah/Services/NotificationManager.swift
+index 5fdb7b8..058300a 100644
+--- a/Sakeenah/Services/NotificationManager.swift
++++ b/Sakeenah/Services/NotificationManager.swift
+@@ -29,7 +29,20 @@ final class NotificationManager: ObservableObject {
+         }
+     }
+ 
++    private var syncTask: Task<Void, Never>?
++
++    /// Runs syncs one after another so the latest settings always win.
+     func syncSchedules(with config: ReminderSettings) async {
++        let previous = syncTask
++        let task = Task {
++            await previous?.value
++            await performSync(with: config)
++        }
++        syncTask = task
++        await task.value
++    }
++
++    private func performSync(with config: ReminderSettings) async {
+         await refreshAuthorizationStatus()
+         guard authorizationStatus == .authorized || authorizationStatus == .provisional else {
+             return
+@@ -94,7 +107,7 @@ final class NotificationManager: ObservableObject {
+         if config.periodicEnabled {
+             let reminders: [(Int, String)] = [
+                 (11, "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ"),
+-                (13, "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ"),
++                (13, "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ"),
+                 (15, "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ"),
+                 (18, "اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ"),
+                 (20, "الْحَمْدُ لِلَّهِ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ")
+diff --git a/Sakeenah/Views/Adhkar/AdhkarReaderView.swift b/Sakeenah/Views/Adhkar/AdhkarReaderView.swift
+index 5fdbd75..a018c70 100644
+--- a/Sakeenah/Views/Adhkar/AdhkarReaderView.swift
++++ b/Sakeenah/Views/Adhkar/AdhkarReaderView.swift
+@@ -282,6 +282,9 @@ struct AdhkarReaderView: View {
+     }
+ 
+     private func handleCountTap(for item: DhikrItem) {
++        store.refreshDayIfNeeded()
++        guard !store.isCompleted(item) else { return }
++        let startIndex = currentIndex
+         let justCompleted = store.incrementDhikr(item, in: category)
+         if justCompleted {
+             HapticsManager.success(enabled: store.hapticsEnabled)
+@@ -289,6 +292,7 @@ struct AdhkarReaderView: View {
+                 showToast("أتممت جميع الأذكار، تقبّل الله منك")
+             } else if store.autoAdvance && currentIndex < items.count - 1 {
+                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
++                    guard currentIndex == startIndex else { return }
+                     withAnimation(.easeInOut(duration: 0.25)) {
+                         currentIndex += 1
+                     }
+diff --git a/Sakeenah/Views/Home/HomeView.swift b/Sakeenah/Views/Home/HomeView.swift
+index ae1fac2..0f0e6dc 100644
+--- a/Sakeenah/Views/Home/HomeView.swift
++++ b/Sakeenah/Views/Home/HomeView.swift
+@@ -217,7 +217,7 @@ struct HomeView: View {
+         HStack(spacing: 10) {
+             statTile(
+                 title: "سلسلة الأيام",
+-                value: "\(store.currentStreak)",
++                value: "\(store.displayStreak)",
+                 icon: "flame.fill",
+                 tint: SakeenahTheme.gold
+             )
+diff --git a/Sakeenah/Views/Prayer/PrayerAndQiblaView.swift b/Sakeenah/Views/Prayer/PrayerAndQiblaView.swift
+index 50e3538..35a15c3 100644
+--- a/Sakeenah/Views/Prayer/PrayerAndQiblaView.swift
++++ b/Sakeenah/Views/Prayer/PrayerAndQiblaView.swift
+@@ -5,9 +5,10 @@ struct PrayerAndQiblaView: View {
+     @EnvironmentObject private var store: DhikrStore
+     @StateObject private var locationManager = LocationCompassManager()
+     @State private var showCityPicker = false
++    @AppStorage("sakeenah.useGPS") private var useGPS = false
+ 
+     private var activeCoordinates: (lat: Double, lon: Double, name: String, timeZone: TimeZone) {
+-        if let loc = locationManager.currentLocation {
++        if useGPS, let loc = locationManager.currentLocation {
+             return (loc.coordinate.latitude, loc.coordinate.longitude, "موقعي الحالي (GPS)", .current)
+         }
+         let city = store.selectedCity
+@@ -98,6 +99,7 @@ struct PrayerAndQiblaView: View {
+                 Spacer()
+ 
+                 Button {
++                    useGPS = true
+                     locationManager.requestLocationAccess()
+                 } label: {
+                     Label("GPS", systemImage: "location.fill")
+@@ -269,6 +271,8 @@ struct PrayerAndQiblaView: View {
+                     .frame(width: 12, height: 12)
+             }
+             .padding(.vertical, 4)
++            // البوصلة اتجاهات حقيقية فلا تُعكس مع RTL
++            .environment(\.layoutDirection, .leftToRight)
+ 
+             HStack {
+                 Label("المسافة إلى مكة: \(distanceKm) كم", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+@@ -293,6 +297,7 @@ struct PrayerAndQiblaView: View {
+         NavigationStack {
+             List(CityDirectory.all) { city in
+                 Button {
++                    useGPS = false
+                     store.selectedCityID = city.id
+                     showCityPicker = false
+                 } label: {
+diff --git a/Sakeenah/Views/Settings/SettingsView.swift b/Sakeenah/Views/Settings/SettingsView.swift
+index 0a68d1a..e015bf3 100644
+--- a/Sakeenah/Views/Settings/SettingsView.swift
++++ b/Sakeenah/Views/Settings/SettingsView.swift
+@@ -159,6 +159,9 @@ struct SettingsView: View {
+             .scrollContentBackground(.hidden)
+             .background(SakeenahTheme.background.ignoresSafeArea())
+             .navigationTitle("الإعدادات")
++            .onChange(of: store.reminderSettings) { _, newSettings in
++                Task { await notifications.syncSchedules(with: newSettings) }
++            }
+             .alert("مسح جميع إحصائيات التقدم؟", isPresented: $showResetAlert) {
+                 Button("إلغاء", role: .cancel) {}
+                 Button("مسح", role: .destructive) {
+diff --git a/SakeenahWidget/DailyDhikrWidget.swift b/SakeenahWidget/DailyDhikrWidget.swift
+index 83ffbbc..cd559fd 100644
+--- a/SakeenahWidget/DailyDhikrWidget.swift
++++ b/SakeenahWidget/DailyDhikrWidget.swift
+@@ -24,13 +24,14 @@ struct DailyDhikrProvider: TimelineProvider {
+ 
+     func getTimeline(in context: Context, completion: @escaping (Timeline<DhikrTimelineEntry>) -> Void) {
+         let now = Date()
++        let hourStart = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
+         var entries: [DhikrTimelineEntry] = []
+         for hourOffset in 0..<12 {
+-            if let date = Calendar.current.date(byAdding: .hour, value: hourOffset, to: now) {
++            if let date = Calendar.current.date(byAdding: .hour, value: hourOffset, to: hourStart) {
+                 entries.append(makeEntry(for: date))
+             }
+         }
+-        let nextRefresh = Calendar.current.date(byAdding: .hour, value: 12, to: now) ?? now.addingTimeInterval(43200)
++        let nextRefresh = Calendar.current.date(byAdding: .hour, value: 12, to: hourStart) ?? now.addingTimeInterval(43200)
+         completion(Timeline(entries: entries, policy: .after(nextRefresh)))
+     }
+ 
+diff --git a/Shared/SharedDhikrSamples.swift b/Shared/SharedDhikrSamples.swift
+index fbbb72a..527ba87 100644
+--- a/Shared/SharedDhikrSamples.swift
++++ b/Shared/SharedDhikrSamples.swift
+@@ -14,8 +14,8 @@ enum SharedDhikrSamples {
+         SharedDhikrSample(id: 1, text: "لَا إِلَٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ", label: "دعوة ذي النون", source: "الأنبياء: 87"),
+         SharedDhikrSample(id: 2, text: "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ", label: "تفويض وتوكّل", source: "النسائي"),
+         SharedDhikrSample(id: 3, text: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", label: "كنز من كنوز الجنة", source: "متفق عليه"),
+-        SharedDhikrSample(id: 4, text: "اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ", label: "الصلاة على النبي ﷺ", source: "صحيح مسلم"),
+-        SharedDhikrSample(id: 5, text: "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ", label: "استغفار وتوبة", source: "صحيح البخاري"),
++        SharedDhikrSample(id: 4, text: "اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ", label: "الصلاة على النبي ﷺ", source: "الطبراني"),
++        SharedDhikrSample(id: 5, text: "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ", label: "استغفار وتوبة", source: "صحيح البخاري"),
+         SharedDhikrSample(id: 6, text: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", label: "أجمع دعاء", source: "البقرة: 201"),
+         SharedDhikrSample(id: 7, text: "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ", label: "سكينة وطمأنينة", source: "آل عمران: 173"),
+         SharedDhikrSample(id: 8, text: "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى", label: "جوامع الدعاء", source: "صحيح مسلم"),
