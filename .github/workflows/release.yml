@@ -1,0 +1,86 @@
+name: Release IPA
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: "رقم الإصدار (مثال: v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish GitHub Release
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate data & assets
+        run: python3 scripts/validate_data.py
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.version_tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          CLEAN="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "clean=${CLEAN}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Archive unsigned Release IPA
+        run: |
+          set -euo pipefail
+          rm -rf build Payload
+          xcodebuild archive \
+            -project Sakeenah.xcodeproj \
+            -scheme Sakeenah \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath build/Sakeenah.xcarchive \
+            MARKETING_VERSION="${{ steps.ver.outputs.clean }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+          mkdir -p Payload
+          cp -R build/Sakeenah.xcarchive/Products/Applications/Sakeenah.app Payload/
+          zip -r -y "Sakeenah-${{ steps.ver.outputs.tag }}.ipa" Payload
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "تطبيق سكينة للأذكار — ${{ steps.ver.outputs.tag }}"
+          generate_release_notes: true
+          files: Sakeenah-${{ steps.ver.outputs.tag }}.ipa
+          body: |
+            ## 🌙 إصدار ${{ steps.ver.outputs.tag }} من تطبيق سكينة للأذكار
+
+            ملف `Sakeenah-${{ steps.ver.outputs.tag }}.ipa` جاهز للتثبيت على iPhone (iOS 17+) دون الحاجة إلى جهاز ماك:
+            - **Sideloadly (ويندوز):** اسحب ملف `.ipa` ووقّعه بحساب Apple ID المجاني.
+            - **AltStore / SideStore:** أضف الملف مباشرة من تطبيق الملفات على الآيفون.
+            - **TrollStore:** تثبيت دائم وفوري على الأجهزة الداعمة.

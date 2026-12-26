@@ -1,0 +1,86 @@
+{
+  "version": "1.0.0",
+  "categories": [
+    {
+      "id": "morning",
+      "title": "أذكار الصباح",
+      "subtitle": "من الفجر إلى الزوال",
+      "icon": "sunrise.fill",
+      "colorHex": "#C88A2E",
+      "recommendedWindow": "morning",
+      "fileName": "adhkar_morning"
+    },
+    {
+      "id": "evening",
+      "title": "أذكار المساء",
+      "subtitle": "من العصر إلى أول الليل",
+      "icon": "sunset.fill",
+      "colorHex": "#2F6F65",
+      "recommendedWindow": "evening",
+      "fileName": "adhkar_evening"
+    },
+    {
+      "id": "after_prayer",
+      "title": "أذكار بعد الصلاة",
+      "subtitle": "عقب السلام من المكتوبة",
+      "icon": "hands.sparkles.fill",
+      "colorHex": "#1B5E4B",
+      "recommendedWindow": "prayer",
+      "fileName": "adhkar_after_prayer"
+    },
+    {
+      "id": "sleep",
+      "title": "أذكار النوم",
+      "subtitle": "قبل أخذ المضجع ليلاً",
+      "icon": "moon.stars.fill",
+      "colorHex": "#334E68",
+      "recommendedWindow": "sleep",
+      "fileName": "adhkar_sleep"
+    },
+    {
+      "id": "wakeup",
+      "title": "أذكار الاستيقاظ",
+      "subtitle": "عند الإفاقة من النوم",
+      "icon": "sun.and.horizon.fill",
+      "colorHex": "#B87D3B",
+      "recommendedWindow": "morning",
+      "fileName": "adhkar_wakeup"
+    },
+    {
+      "id": "mosque_adhan",
+      "title": "الأذان والمسجد",
+      "subtitle": "الذهاب والدخول والخروج",
+      "icon": "building.columns.fill",
+      "colorHex": "#265D56",
+      "recommendedWindow": "anytime",
+      "fileName": "adhkar_mosque_adhan"
+    },
+    {
+      "id": "daily_life",
+      "title": "أذكار اليوم والليلة",
+      "subtitle": "المنزل والطعام والوضوء والسفر",
+      "icon": "figure.walk",
+      "colorHex": "#526B58",
+      "recommendedWindow": "anytime",
+      "fileName": "adhkar_daily_life"
+    },
+    {
+      "id": "supplications",
+      "title": "جوامع الدعاء والكرب",
+      "subtitle": "أدعية قرآنية ونبوية جامعة",
+      "icon": "heart.text.square.fill",
+      "colorHex": "#7A5448",
+      "recommendedWindow": "anytime",
+      "fileName": "adhkar_supplications"
+    },
+    {
+      "id": "friday",
+      "title": "سنن وأذكار الجمعة",
+      "subtitle": "الصلاة على النبي وساعة الاستجابة",
+      "icon": "sparkles",
+      "colorHex": "#9E7B34",
+      "recommendedWindow": "friday",
+      "fileName": "adhkar_friday"
+    }
+  ]
+}

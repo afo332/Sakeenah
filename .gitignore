@@ -1,0 +1,24 @@
+# Generated Xcode project (built automatically via XcodeGen in GitHub Actions)
+*.xcodeproj
+*.xcworkspace
+!*.xcworkspace/contents.xcworkspacedata
+
+# Build outputs
+build/
+DerivedData/
+Payload/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcarchive
+
+# macOS / Xcode user data
+.DS_Store
+xcuserdata/
+*.xcuserdatad
+*.xccheckout
+*.moved-aside
+
+# Python cache
+__pycache__/
+*.pyc
