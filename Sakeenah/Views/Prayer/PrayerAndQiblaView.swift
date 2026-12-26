@@ -5,9 +5,10 @@ struct PrayerAndQiblaView: View {
     @EnvironmentObject private var store: DhikrStore
     @StateObject private var locationManager = LocationCompassManager()
     @State private var showCityPicker = false
+    @AppStorage("sakeenah.useGPS") private var useGPS = false
 
     private var activeCoordinates: (lat: Double, lon: Double, name: String, timeZone: TimeZone) {
-        if let loc = locationManager.currentLocation {
+        if useGPS, let loc = locationManager.currentLocation {
             return (loc.coordinate.latitude, loc.coordinate.longitude, "موقعي الحالي (GPS)", .current)
         }
         let city = store.selectedCity
@@ -98,6 +99,7 @@ struct PrayerAndQiblaView: View {
                 Spacer()
 
                 Button {
+                    useGPS = true
                     locationManager.requestLocationAccess()
                 } label: {
                     Label("GPS", systemImage: "location.fill")
@@ -269,6 +271,8 @@ struct PrayerAndQiblaView: View {
                     .frame(width: 12, height: 12)
             }
             .padding(.vertical, 4)
+            // البوصلة اتجاهات حقيقية فلا تُعكس مع RTL
+            .environment(\.layoutDirection, .leftToRight)
 
             HStack {
                 Label("المسافة إلى مكة: \(distanceKm) كم", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
@@ -293,6 +297,7 @@ struct PrayerAndQiblaView: View {
         NavigationStack {
             List(CityDirectory.all) { city in
                 Button {
+                    useGPS = false
                     store.selectedCityID = city.id
                     showCityPicker = false
                 } label: {

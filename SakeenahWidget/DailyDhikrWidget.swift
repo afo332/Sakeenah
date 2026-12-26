@@ -24,13 +24,14 @@ struct DailyDhikrProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DhikrTimelineEntry>) -> Void) {
         let now = Date()
+        let hourStart = Calendar.current.dateInterval(of: .hour, for: now)?.start ?? now
         var entries: [DhikrTimelineEntry] = []
         for hourOffset in 0..<12 {
-            if let date = Calendar.current.date(byAdding: .hour, value: hourOffset, to: now) {
+            if let date = Calendar.current.date(byAdding: .hour, value: hourOffset, to: hourStart) {
                 entries.append(makeEntry(for: date))
             }
         }
-        let nextRefresh = Calendar.current.date(byAdding: .hour, value: 12, to: now) ?? now.addingTimeInterval(43200)
+        let nextRefresh = Calendar.current.date(byAdding: .hour, value: 12, to: hourStart) ?? now.addingTimeInterval(43200)
         completion(Timeline(entries: entries, policy: .after(nextRefresh)))
     }
 

@@ -9,7 +9,7 @@ enum ArabicTextHelper {
             // Harakat, shadda, sukun, tanween (064B..065F), superscript alef (0670), Quranic marks (06D6..06ED), tatweel (0640)
             if (0x064B...0x065F).contains(v) { return false }
             if v == 0x0670 || v == 0x0640 { return false }
-            if (0x06D6...0x06ED).contains(v) { return false }
+            if v != 0x06DD && (0x06D6...0x06ED).contains(v) { return false }
             return true
         }
         return String(String.UnicodeScalarView(filteredScalars))

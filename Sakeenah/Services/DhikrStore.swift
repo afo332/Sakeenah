@@ -48,8 +48,7 @@ final class DhikrStore: ObservableObject {
     static let fatimahStages: [(phrase: String, target: Int, label: String)] = [
         ("سُبْحَانَ اللَّهِ", 33, "التسبيح"),
         ("الْحَمْدُ لِلَّهِ", 33, "التحميد"),
-        ("اللَّهُ أَكْبَرُ", 34, "التكبير"),
-        ("لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ", 1, "تمام المائة")
+        ("اللَّهُ أَكْبَرُ", 34, "التكبير")
     ]
 
     init(bundle: Bundle = .main) {
@@ -95,6 +94,14 @@ final class DhikrStore: ObservableObject {
             return Self.fatimahStages[safeIndex].target
         }
         return tasbeehTarget
+    }
+
+    /// Zero once a full day has been missed.
+    var displayStreak: Int {
+        let now = Date()
+        let yesterday = HijriDateHelper.gregorianCalendar.date(byAdding: .day, value: -1, to: now) ?? now
+        let active = [HijriDateHelper.dayKey(for: now), HijriDateHelper.dayKey(for: yesterday)]
+        return active.contains(lastActiveDayKey) ? currentStreak : 0
     }
 
     var dailyRoutineProgress: Double {
@@ -207,13 +214,16 @@ final class DhikrStore: ObservableObject {
 
     @discardableResult
     func incrementDhikr(_ item: DhikrItem, in category: DhikrCategory?) -> Bool {
+        refreshDayIfNeeded()
         let current = completedCount(for: item)
         guard current < item.count else { return true }
         let updated = current + 1
         todayItemProgress[item.id] = updated
         registerActivity(increment: 1)
 
-        if let category {
+        // يشمل العدّ من المفضلة أو البحث
+        let owner = category ?? categories.first { $0.items.contains { $0.id == item.id } }
+        if let category = owner {
             let allDone = category.items.allSatisfy { isCompleted($0) }
             if allDone {
                 completedCategoryIDs.insert(category.id)
@@ -245,6 +255,7 @@ final class DhikrStore: ObservableObject {
 
     // MARK: - Routine
     func toggleRoutineTask(id: String) {
+        refreshDayIfNeeded()
         guard let idx = routineTasks.firstIndex(where: { $0.id == id }) else { return }
         routineTasks[idx].isCompleted.toggle()
         if routineTasks[idx].isCompleted {
@@ -287,6 +298,7 @@ final class DhikrStore: ObservableObject {
 
     // MARK: - Tasbeeh Actions
     func incrementTasbeeh() -> (reachedTarget: Bool, finishedFatimah: Bool) {
+        refreshDayIfNeeded()
         tasbeehCount += 1
         tasbeehTodayCount += 1
         registerActivity(increment: 1)

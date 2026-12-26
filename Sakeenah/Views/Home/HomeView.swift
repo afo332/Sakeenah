@@ -217,7 +217,7 @@ struct HomeView: View {
         HStack(spacing: 10) {
             statTile(
                 title: "سلسلة الأيام",
-                value: "\(store.currentStreak)",
+                value: "\(store.displayStreak)",
                 icon: "flame.fill",
                 tint: SakeenahTheme.gold
             )

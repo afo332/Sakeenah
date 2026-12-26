@@ -282,6 +282,9 @@ struct AdhkarReaderView: View {
     }
 
     private func handleCountTap(for item: DhikrItem) {
+        store.refreshDayIfNeeded()
+        guard !store.isCompleted(item) else { return }
+        let startIndex = currentIndex
         let justCompleted = store.incrementDhikr(item, in: category)
         if justCompleted {
             HapticsManager.success(enabled: store.hapticsEnabled)
@@ -289,6 +292,7 @@ struct AdhkarReaderView: View {
                 showToast("أتممت جميع الأذكار، تقبّل الله منك")
             } else if store.autoAdvance && currentIndex < items.count - 1 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    guard currentIndex == startIndex else { return }
                     withAnimation(.easeInOut(duration: 0.25)) {
                         currentIndex += 1
                     }

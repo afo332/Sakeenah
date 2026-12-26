@@ -29,7 +29,20 @@ final class NotificationManager: ObservableObject {
         }
     }
 
+    private var syncTask: Task<Void, Never>?
+
+    /// Runs syncs one after another so the latest settings always win.
     func syncSchedules(with config: ReminderSettings) async {
+        let previous = syncTask
+        let task = Task {
+            await previous?.value
+            await performSync(with: config)
+        }
+        syncTask = task
+        await task.value
+    }
+
+    private func performSync(with config: ReminderSettings) async {
         await refreshAuthorizationStatus()
         guard authorizationStatus == .authorized || authorizationStatus == .provisional else {
             return
@@ -94,7 +107,7 @@ final class NotificationManager: ObservableObject {
         if config.periodicEnabled {
             let reminders: [(Int, String)] = [
                 (11, "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ"),
-                (13, "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ"),
+                (13, "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ"),
                 (15, "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ"),
                 (18, "اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ"),
                 (20, "الْحَمْدُ لِلَّهِ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ")

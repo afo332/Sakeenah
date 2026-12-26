@@ -159,6 +159,9 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(SakeenahTheme.background.ignoresSafeArea())
             .navigationTitle("الإعدادات")
+            .onChange(of: store.reminderSettings) { _, newSettings in
+                Task { await notifications.syncSchedules(with: newSettings) }
+            }
             .alert("مسح جميع إحصائيات التقدم؟", isPresented: $showResetAlert) {
                 Button("إلغاء", role: .cancel) {}
                 Button("مسح", role: .destructive) {
